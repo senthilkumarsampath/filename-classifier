@@ -10,6 +10,6 @@ wheels/
 .venv
 
 # Local secrets
-.env
+# .env
 
 .vscode
