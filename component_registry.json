@@ -1,0 +1,150 @@
+{
+  "PRELIMS_INFO": {
+    "label": "Title Page",
+    "section": "frontmatter"
+  },
+  "HTL": {
+    "label": "Half Title Page",
+    "section": "frontmatter"
+  },
+  "FRONT": {
+    "label": "Frontispiece",
+    "section": "frontmatter"
+  },
+  "SER": {
+    "label": "Series Page",
+    "section": "frontmatter"
+  },
+  "PRELIMS_CPY": {
+    "label": "Copyright",
+    "section": "frontmatter"
+  },
+  "PRELIMS_DED": {
+    "label": "Dedication",
+    "section": "frontmatter"
+  },
+  "ENDT": {
+    "label": "Endorsement",
+    "section": "frontmatter"
+  },
+  "TOC": {
+    "label": "Table of Contents",
+    "section": "frontmatter"
+  },
+  "LIF": {
+    "label": "List of Figures",
+    "section": "frontmatter"
+  },
+  "LOI": {
+    "label": "List of Illustrations",
+    "section": "frontmatter"
+  },
+  "LIT": {
+    "label": "List of Tables",
+    "section": "frontmatter"
+  },
+  "LIC": {
+    "label": "List of Cases",
+    "section": "frontmatter"
+  },
+  "LIM": {
+    "label": "List of Maps",
+    "section": "frontmatter"
+  },
+  "PRELIMS_ABB": {
+    "label": "Abbreviations",
+    "section": "frontmatter"
+  },
+  "PRELIMS_FOR": {
+    "label": "Foreword",
+    "section": "frontmatter"
+  },
+  "PRELIMS_PRE": {
+    "label": "Preface",
+    "section": "frontmatter"
+  },
+  "PRELIMS_PRO": {
+    "label": "Prologue",
+    "section": "frontmatter"
+  },
+  "PRELIMS_ACK": {
+    "label": "Acknowledgements",
+    "section": "frontmatter"
+  },
+  "PRELIMS_ABS": {
+    "label": "Abstract",
+    "section": "frontmatter"
+  },
+  "EPI": {
+    "label": "Epigraph/Epilogue",
+    "section": "frontmatter"
+  },
+  "INT": {
+    "label": "Introduction",
+    "section": "frontmatter"
+  },
+  "S": {
+    "label": "Part/Section",
+    "section": "part"
+  },
+  "C": {
+    "label": "Chapter",
+    "section": "chapter"
+  },
+  "CONC": {
+    "label": "Conclusion",
+    "section": "backmatter"
+  },
+  "CONT": {
+    "label": "List of Contributors",
+    "section": "backmatter"
+  },
+  "CHRO": {
+    "label": "Chronology",
+    "section": "backmatter"
+  },
+  "AFT": {
+    "label": "Afterword",
+    "section": "backmatter"
+  },
+  "EXT": {
+    "label": "Outro",
+    "section": "backmatter"
+  },
+  "A": {
+    "label": "Appendix",
+    "section": "backmatter"
+  },
+  "GLO": {
+    "label": "Glossary",
+    "section": "backmatter"
+  },
+  "BIB": {
+    "label": "Bibliography",
+    "section": "backmatter"
+  },
+  "REF": {
+    "label": "References",
+    "section": "backmatter"
+  },
+  "NOTES": {
+    "label": "End Notes",
+    "section": "backmatter"
+  },
+  "IDX": {
+    "label": "Index",
+    "section": "backmatter"
+  },
+  "ATC": {
+    "label": "About the Contributors",
+    "section": "backmatter"
+  },
+  "BIO": {
+    "label": "Author Biography",
+    "section": "backmatter"
+  },
+  "ABT": {
+    "label": "About the Author",
+    "section": "backmatter"
+  }
+}

@@ -32,3 +32,4 @@ class ClassifyResponse(BaseModel):
     total_files: int
     classified_files: list[ClassifiedFile]
     unclassified: list[UnclassifiedFile]
+    prompt: Optional[str] = None  # the full prompt sent to the LLM (Gemini backend)
