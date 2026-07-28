@@ -4,6 +4,9 @@ from pathlib import Path
 
 DOCUMENT_EXTENSIONS = {".doc", ".docx"}
 FIGURE_EXTENSIONS = {".tif", ".tiff", ".eps", ".jpg", ".jpeg", ".png", ".gif", ".svg", ".pdf"}
+# OS/metadata junk files to skip entirely (e.g. macOS Finder metadata) so they
+# never show up as unclassified documents.
+IGNORED_FILENAMES = {".DS_Store"}
 
 _TABLE_RE = re.compile(r"^(table|tbl|tab)\s*[\d_\-\s.]", re.IGNORECASE)
 _FIGURE_RE = re.compile(r"^(figure|fig)\s*[\d_\-\s.]", re.IGNORECASE)
@@ -45,6 +48,8 @@ def scan_directory(directory_path: str) -> ScannedFiles:
 
     for path in sorted(root.rglob("*")):
         if not path.is_file():
+            continue
+        if path.name in IGNORED_FILENAMES:
             continue
         ext = path.suffix.lower()
         abs_path = str(path)

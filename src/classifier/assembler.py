@@ -1,9 +1,12 @@
 # src/classifier/assembler.py
+import logging
 import re
 from pathlib import Path
 from classifier.models import ClassifiedFile, UnclassifiedFile, ClassifyResponse
-from classifier.config import COMPONENT_REGISTRY
 from classifier.scanner import extract_filename_serial
+from classifier.registry import AMBIGUOUS_SECTION_CODES
+
+logger = logging.getLogger(__name__)
 
 
 def generate_filename(
@@ -34,6 +37,12 @@ def _pad_serial(serial: str) -> str:
     return num.zfill(2) + suffix
 
 
+def _seq_number(sequence: str) -> int:
+    """Numeric value of an assigned sequence: '03' → 3, '05a' → 5, '' → 0."""
+    m = re.match(r"^(\d+)", sequence)
+    return int(m.group(1)) if m else 0
+
+
 def _seq_for(filename: str, fallback: str, *, keep_suffix: bool = True) -> str:
     """Return the padded serial from filename when present, else fallback.
 
@@ -50,12 +59,21 @@ def _seq_for(filename: str, fallback: str, *, keep_suffix: bool = True) -> str:
     return padded
 
 
-def _resolve_section(component_code: str, llm_section: str) -> str:
-    """Override section only for numbered codes where the LLM is unreliable.
+def _resolve_section(
+    component_code: str,
+    llm_section: str,
+    component_sections: dict[str, str] | None = None,
+) -> str:
+    """Resolve a file's section, correcting the LLM where it is unreliable.
 
-    S001/S002… → part, C001/C002… → chapter, A001/A002… → backmatter.
-    All other codes (SER, EPI, INT, CONC …) trust the LLM's section field
-    because they can appear in different sections depending on the book.
+    Numbered codes come from their prefix: S001/S002… → part, C001/C002… →
+    chapter, A001/A002… → backmatter.
+
+    For every other code the registry's own section wins when we know it — the
+    LLM sometimes places a known component in the wrong half of the book (e.g.
+    CONT, "List of Contributors", is backmatter). Only the codes whose placement
+    genuinely varies per book (`AMBIGUOUS_SECTION_CODES` — EPI, INT) keep the
+    LLM's answer, which it derives from the TOC.
     """
     code = component_code.upper()
     if len(code) > 1 and code[0] == "S" and code[1:].isdigit():
@@ -64,7 +82,35 @@ def _resolve_section(component_code: str, llm_section: str) -> str:
         return "chapter"
     if len(code) > 1 and code[0] == "A" and code[1:].isdigit():
         return "backmatter"
+    if component_sections and code not in AMBIGUOUS_SECTION_CODES:
+        return component_sections.get(code) or llm_section
     return llm_section
+
+
+def _warn_off_registry_code(
+    filename: str, component_code: str, component_sections: dict[str, str] | None
+) -> None:
+    """Log when the LLM returned a code that isn't in the registry.
+
+    The file is still classified (dropping it would lose a real document), but a
+    fabricated code produces an invalid filename — e.g. `PRELIMS_TTL`, which the
+    model once invented for a title page that the registry calls `PRELIMS_INFO`.
+    Numbered codes (C001, S002, A003) are fine: their base letter is the registry
+    entry.
+    """
+    if not component_sections:
+        return
+    code = component_code.upper()
+    if code in component_sections:
+        return
+    base = re.match(r"^([A-Z]+)\d+$", code)
+    if base and base.group(1) in component_sections:
+        return
+    logger.warning(
+        "LLM returned component_code %r for %r, which is not in the component "
+        "registry — the generated filename will use a code that does not exist.",
+        component_code, filename,
+    )
 
 
 def assemble(
@@ -74,6 +120,7 @@ def assemble(
     other_paths: list[str],
     publisher_code: str,
     book_code: str,
+    component_sections: dict[str, str] | None = None,
 ) -> ClassifyResponse:
     frontmatter: list[dict] = []
     chapters: list[dict] = []
@@ -83,7 +130,8 @@ def assemble(
 
     for item in llm_results:
         code = item.get("component_code", "")
-        section = _resolve_section(code, item.get("section", ""))
+        _warn_off_registry_code(item.get("original_filename", ""), code, component_sections)
+        section = _resolve_section(code, item.get("section", ""), component_sections)
         if section == "frontmatter":
             frontmatter.append(item)
         elif section == "chapter":
@@ -100,10 +148,14 @@ def assemble(
     chapters.sort(key=lambda x: _chapter_number_from_code(x.get("component_code", "")))
     parts.sort(key=lambda x: _chapter_number_from_code(x.get("component_code", "")))
 
-    # Last chapter sequence number determines backmatter start
-    last_chapter_seq = len(chapters) + len(parts)
-
     classified: list[ClassifiedFile] = []
+    # Highest sequence actually handed out to a chapter/part — backmatter carries
+    # on from here. It must be the max assigned number, NOT len(chapters): the
+    # chapters' numbers come from their content and need not start at 1 (a book
+    # whose Chapter 1 is an introduction filed in frontmatter has 53 chapter files
+    # running 02–54, and counting files would restart backmatter at 54 — reusing
+    # the last chapter's sequence).
+    max_body_seq = 0
 
     # Frontmatter — all seq "00"
     for item in frontmatter:
@@ -128,6 +180,7 @@ def assemble(
         component_code = item["component_code"]
         fallback = str(_chapter_number_from_code(component_code)).zfill(2)
         seq = _seq_for(fname, fallback, keep_suffix=False)
+        max_body_seq = max(max_body_seq, _seq_number(seq))
         classified.append(ClassifiedFile(
             original_filename=fname,
             new_filename=generate_filename(publisher_code, book_code, seq, component_code, ext),
@@ -146,6 +199,7 @@ def assemble(
         component_code = item["component_code"]
         fallback = str(_chapter_number_from_code(component_code)).zfill(2)
         seq = _seq_for(fname, fallback)
+        max_body_seq = max(max_body_seq, _seq_number(seq))
         classified.append(ClassifiedFile(
             original_filename=fname,
             new_filename=generate_filename(publisher_code, book_code, seq, component_code, ext),
@@ -157,12 +211,16 @@ def assemble(
             confidence=item.get("confidence", "medium"),
         ))
 
-    # Backmatter (continues from last chapter)
-    for i, item in enumerate(backmatter, start=last_chapter_seq + 1):
+    # Backmatter — continues from the last chapter/part sequence. `next_seq`
+    # advances past whatever each item actually took (a filename serial can jump
+    # ahead of the running count), so no two items share a sequence.
+    next_seq = max_body_seq + 1
+    for item in backmatter:
         fname = item["original_filename"]
         ext = Path(fname).suffix
         component_code = item["component_code"]
-        seq = _seq_for(fname, str(i).zfill(2))
+        seq = _seq_for(fname, str(next_seq).zfill(2))
+        next_seq = max(next_seq, _seq_number(seq)) + 1
         classified.append(ClassifiedFile(
             original_filename=fname,
             new_filename=generate_filename(publisher_code, book_code, seq, component_code, ext),
@@ -174,12 +232,12 @@ def assemble(
             confidence=item.get("confidence", "medium"),
         ))
 
-    # Index — always last; each index gets its own incrementing sequence to avoid filename collisions
-    index_start = last_chapter_seq + len(backmatter) + 1
-    for i, item in enumerate(index_items, start=index_start):
+    # Index — always last; each index gets its own sequence to avoid collisions
+    for item in index_items:
         fname = item["original_filename"]
         ext = Path(fname).suffix
-        seq = _seq_for(fname, str(i).zfill(2))
+        seq = _seq_for(fname, str(next_seq).zfill(2))
+        next_seq = max(next_seq, _seq_number(seq)) + 1
         classified.append(ClassifiedFile(
             original_filename=fname,
             new_filename=generate_filename(publisher_code, book_code, seq, "IDX", ext),
